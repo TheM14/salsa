@@ -279,16 +279,34 @@ mod tests {
         assert_eq!(layout.surround_channels(), 4);
         assert_eq!(layout.height_channels(), 0);
         assert!(layout.carries_trim());
+        // GStreamer places the rear pair before the side pair, so the PCM order
+        // is L R Lrs Rrs Ls Rs even though the table stores Ls/Rs first.
+        let output: Vec<SpeakerChannel> = layout.output_channels().collect();
         assert_eq!(
-            layout.output_channels().collect::<Vec<_>>(),
+            output,
             [
                 SpeakerChannel::Left,
                 SpeakerChannel::Right,
-                SpeakerChannel::LeftSurround,
-                SpeakerChannel::RightSurround,
                 SpeakerChannel::LeftRearSurround,
                 SpeakerChannel::RightRearSurround,
+                SpeakerChannel::LeftSurround,
+                SpeakerChannel::RightSurround,
             ]
+        );
+        let rear = output
+            .iter()
+            .position(|channel| *channel == SpeakerChannel::LeftRearSurround)
+            .unwrap();
+        let side = output
+            .iter()
+            .position(|channel| *channel == SpeakerChannel::LeftSurround)
+            .unwrap();
+        assert!(rear < side, "rears must precede sides");
+        let seven = layout_by_name("7.1").unwrap();
+        assert_eq!(
+            output[2..],
+            seven.output_channels().collect::<Vec<_>>()[4..8],
+            "the surround block must match 7.1"
         );
     }
 

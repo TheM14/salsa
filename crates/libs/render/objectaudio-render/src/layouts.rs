@@ -1399,7 +1399,9 @@ pub(crate) const LAYOUTS: [SpeakerLayout; 12] = [
         out_ch_config: 255,
         speaker_bitfield: 0x19,
         channel_count: 6,
-        internal_for_output_slot: [0, 1, 2, 3, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        // The table stores Ls/Rs before Lrs/Rrs; the PCM order is GStreamer's,
+        // which places the rear pair first like 7.1.
+        internal_for_output_slot: [0, 1, 4, 5, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         channels: &[
             SpeakerChannel::Left,
             SpeakerChannel::Right,
