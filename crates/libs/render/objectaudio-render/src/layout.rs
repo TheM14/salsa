@@ -95,12 +95,13 @@ impl SpeakerLayout {
             .count() as u32
     }
 
-    /// One of the seven layouts that carry OAMD trim and front-back balance
-    /// semantics; wider layouts leave the programme untrimmed.
+    /// One of the eight layouts that carry OAMD trim and front-back balance
+    /// semantics; wider layouts leave the programme untrimmed. 6.0 carries trim
+    /// because its four surround labels put it in the same trim class as 7.1.
     pub fn carries_trim(&self) -> bool {
         matches!(
             self.name,
-            "2.0" | "3.1" | "4.0" | "5.1" | "7.1" | "5.1.2" | "5.1.4"
+            "2.0" | "3.1" | "4.0" | "5.1" | "7.1" | "5.1.2" | "5.1.4" | "6.0"
         )
     }
 
@@ -167,14 +168,14 @@ mod tests {
             names,
             vec![
                 "2.0", "3.1", "4.0", "5.1", "7.1", "5.1.2", "5.1.4", "7.1.2", "7.1.4", "9.1.4",
-                "9.1.6"
+                "9.1.6", "6.0"
             ]
         );
     }
 
     #[test]
     fn channel_counts_match_the_table() {
-        let expected = [2, 4, 4, 6, 8, 8, 10, 10, 12, 14, 16];
+        let expected = [2, 4, 4, 6, 8, 8, 10, 10, 12, 14, 16, 6];
         for (layout, count) in layouts().iter().zip(expected) {
             assert_eq!(layout.channel_count(), count, "{}", layout.name);
             assert_eq!(layout.channels.len(), count, "{}", layout.name);
@@ -185,12 +186,16 @@ mod tests {
     fn lookups_are_consistent() {
         for layout in layouts() {
             assert_eq!(layout_by_name(layout.name), Some(layout));
-            assert_eq!(
-                layout_by_out_ch_config(layout.out_ch_config),
-                Some(layout),
-                "{}",
-                layout.name
-            );
+            // 255 marks a layout without a unique output configuration (4.0 and
+            // 6.0 share it), so it is not a lookup key.
+            if layout.out_ch_config != 255 {
+                assert_eq!(
+                    layout_by_out_ch_config(layout.out_ch_config),
+                    Some(layout),
+                    "{}",
+                    layout.name
+                );
+            }
             assert_eq!(
                 layout_by_speaker_bitfield(layout.speaker_bitfield),
                 Some(layout),
@@ -264,6 +269,27 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn six_point_zero_lists_its_four_surrounds_without_lfe_or_height() {
+        let layout = layout_by_name("6.0").unwrap();
+        assert_eq!(layout.channel_count(), 6);
+        assert!(!layout.has_lfe());
+        assert_eq!(layout.surround_channels(), 4);
+        assert_eq!(layout.height_channels(), 0);
+        assert!(layout.carries_trim());
+        assert_eq!(
+            layout.output_channels().collect::<Vec<_>>(),
+            [
+                SpeakerChannel::Left,
+                SpeakerChannel::Right,
+                SpeakerChannel::LeftSurround,
+                SpeakerChannel::RightSurround,
+                SpeakerChannel::LeftRearSurround,
+                SpeakerChannel::RightRearSurround,
+            ]
+        );
     }
 
     #[test]

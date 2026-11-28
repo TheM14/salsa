@@ -41,7 +41,7 @@ pub struct SpeakerControls {
 
 impl SpeakerControls {
     /// Defaults used before a stream declares calibration: warp 0, automatic
-    /// trim for the seven trimmed layouts and disabled trim elsewhere.
+    /// trim for the eight trimmed layouts and disabled trim elsewhere.
     pub fn default_for(layout: &SpeakerLayout) -> Self {
         Self {
             warp_mode: 0,
@@ -307,6 +307,31 @@ mod tests {
             controls_from_calibration(&calibration, layout),
             Err(ControlError::UnsupportedTrimMode(3))
         );
+    }
+
+    #[test]
+    fn six_point_zero_carries_trim_like_seven_point_one() {
+        // 6.0 has four surround labels and no height labels, so it selects the
+        // class-2 trim record instead of staying untrimmed.
+        let layout = layout_by_name("6.0").unwrap();
+        assert!(layout.carries_trim());
+        assert_eq!(layout.surround_channels(), 4);
+        assert_eq!(layout.height_channels(), 0);
+        assert_eq!(
+            trim_config_index(layout),
+            trim_config_index(layout_by_name("7.1").unwrap())
+        );
+
+        let mut calibration = ProgramCalibration {
+            global_trim_mode: 2,
+            ..ProgramCalibration::default()
+        };
+        calibration.configs[2] = TrimRecord::explicit(Some(1.5), Some(3.0), Some(-6.0), None, None);
+        let controls = controls_from_calibration(&calibration, layout).unwrap();
+        assert_eq!(controls.trim_mode, TrimMode::Explicit);
+        assert_eq!(controls.centre_db, 1.5);
+        assert_eq!(controls.surround_db, 0.0);
+        assert_eq!(controls.height_db, -6.0);
     }
 
     #[test]
